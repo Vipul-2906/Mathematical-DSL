@@ -89,10 +89,6 @@ python -m unittest discover -s tests -v
 
 The suite compares optimized and unoptimized execution across 64 generated programs and three input sets per program. The GitHub Actions workflow runs the suite on Python 3.11–3.14 on Linux and Python 3.12 on Windows.
 
-## Résumé bullet
-
-Built MathDSL, a Python compiler and stack VM that reuse bytecode across runtime inputs. Implemented constant propagation and branch elimination, built a source-linked debugger, and verified optimizer behavior across 192 generated program and input combinations.
-
 ## Author
 
 [Vipul-2906](https://github.com/Vipul-2906)
