@@ -1,26 +1,22 @@
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
 class ParseTreeNode:
-    def __init__(self, name):
-        self.name = name
-        self.children = []
+    name: str
+    children: tuple["ParseTreeNode", ...] = ()
 
-    def add_child(self, node):
-        self.children.append(node)
+    def __str__(self):
+        lines = [self.name]
 
-    def __repr__(self):
-        return self._repr_tree("", True)
+        def visit(node, prefix):
+            for index, child in enumerate(node.children):
+                last = index == len(node.children) - 1
+                lines.append(f"{prefix}{'└── ' if last else '├── '}{child.name}")
+                visit(child, prefix + ("    " if last else "│   "))
 
-    def _repr_tree(self, prefix, is_last):
-        result = prefix
+        visit(self, "")
+        return "\n".join(lines)
 
-        if prefix:
-            result += "└── " if is_last else "├── "
-
-        result += self.name + "\n"
-
-        new_prefix = prefix + ("    " if is_last else "│   ")
-
-        for i, child in enumerate(self.children):
-            is_child_last = (i == len(self.children) - 1)
-            result += child._repr_tree(new_prefix, is_child_last)
-
-        return result
+    def to_dict(self):
+        return {"name": self.name, "children": [child.to_dict() for child in self.children]}

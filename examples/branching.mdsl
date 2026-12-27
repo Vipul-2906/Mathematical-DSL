@@ -1,0 +1,10 @@
+# Try radius=3 and radius=5 against this program.
+input radius
+let cutoff = 2 + 2
+
+if radius < cutoff {
+  let area = pi * radius ^ 2
+  print area
+} else {
+  solve pythagoras where a = radius, b = 12 find c
+}

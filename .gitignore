@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+.venv/
+.tooling/
+artifacts/
+
+# Files produced by the original compiler entry points.
+/ast.txt
+/ast_graph.png
+/parse_trace.txt
+/pipeline.txt
+/tokens.txt
+/src/ast.txt
+/src/ast_graph.png
+/src/parse_trace.txt
+/src/parse_tree.txt
+/src/parse_tree_graph.png
+/src/pipeline.txt
+/src/tokens.txt
+/src/static/ast_graph.png
+/src/static/parse_tree_graph.png

@@ -1,98 +1,55 @@
-from flask import Flask, request, jsonify, send_from_directory
-import time
+from pathlib import Path
 
-from lexer import Lexer
-from parser import Parser
-from solver import Solver
+from flask import Flask, jsonify, request, send_file
 
-# OPTIONAL (if you want graph images)
-try:
-    from ast_visualizer import visualize_ast, visualize_parse_tree
-    GRAPH_ENABLED = True
-except:
-    GRAPH_ENABLED = False
+from pipeline import MAX_CASES, compile_source, report_cases
 
-app = Flask(__name__, static_folder='static')
 
-# ─────────────────────────────────────────────
-# ROUTES
-# ─────────────────────────────────────────────
+app = Flask(__name__, static_folder="static")
+# JSON can encode a single source character as a 12-byte surrogate pair.
+app.config["MAX_CONTENT_LENGTH"] = 512 * 1024
 
-@app.route('/')
+
+@app.get("/")
 def index():
-    return send_from_directory('.', 'index.html')
+    return send_file(Path(__file__).with_name("index.html"))
 
 
-@app.route('/compile', methods=['POST'])
+@app.errorhandler(413)
+def too_large(_):
+    return jsonify(error="Request exceeds 512 KiB"), 413
+
+
+@app.post("/compile")
 def compile_dsl():
-    data = request.get_json()
-    code = data.get('code', '').strip()
+    if not request.is_json:
+        return jsonify(error="Expected an application/json request"), 415
 
-    if not code:
-        return jsonify({'error': 'No code provided'}), 400
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("code"), str):
+        return jsonify(error="Expected a JSON object with a string 'code' field"), 400
+    optimize_code = data.get("optimize", True)
+    if not isinstance(optimize_code, bool):
+        return jsonify(error="The 'optimize' field must be a boolean"), 400
+    debug = data.get("debug", False)
+    if not isinstance(debug, bool):
+        return jsonify(error="The 'debug' field must be a boolean"), 400
 
-    start_time = time.time()
+    if "cases" in data:
+        cases = data["cases"]
+        if ("inputs" in data or not isinstance(cases, list) or not 1 <= len(cases) <= MAX_CASES
+                or any(not isinstance(bindings, dict) for bindings in cases)):
+            return jsonify(error=f"Supply 1–{MAX_CASES} input objects in 'cases', or a single 'inputs' object"), 400
+        report = compile_source(data["code"], optimize_code=optimize_code, execute=False)
+        return jsonify(report_cases(report, cases, debug=debug)), 422 if report.diagnostic else 200
 
-    try:
-        # ───────────── LEXER ─────────────
-        lexer = Lexer(code)
-        tokens = lexer.tokenize()
+    inputs = data.get("inputs", {})
+    if not isinstance(inputs, dict):
+        return jsonify(error="The 'inputs' field must be an object"), 400
 
-        token_output = "\n".join(str(t) for t in tokens)
-
-        # ───────────── PARSER ─────────────
-        parser = Parser(tokens)
-        parse_tree, ast = parser.parse()
-
-        trace_output = "\n".join(parser.trace)
-
-        # ───────────── SOLVER ─────────────
-        solver = Solver()
-        result = solver.solve(ast)
-
-        # ───────────── OPTIONAL GRAPH GENERATION ─────────────
-        if GRAPH_ENABLED:
-            try:
-                visualize_ast(ast)
-                visualize_parse_tree(parse_tree)
-            except Exception:
-                pass  # don’t break UI if graph fails
-
-        # ───────────── TIMING ─────────────
-        elapsed = round((time.time() - start_time) * 1000, 2)
-
-        # ───────────── RETURN ─────────────
-        return jsonify({
-            'tokens': token_output,
-            'parse_tree': str(parse_tree),
-            'ast': str(ast),
-            'trace': trace_output,
-            'result': result,
-            'time_ms': elapsed,
-            'ast_img': '/static/ast_graph.png',
-            'parse_img': '/static/parse_tree_graph.png'
-        })
-
-    except Exception as e:
-        return jsonify({
-            'tokens': token_output,
-            'parse_tree': str(parse_tree),
-            'ast': str(ast),
-            'trace': trace_output,
-            'result': result,
-            'ast_img': '/static/ast_graph.png',
-            'parse_img': '/static/parse_tree_graph.png'
-        })
+    report = compile_source(data["code"], optimize_code=optimize_code, inputs=inputs, debug=debug)
+    return jsonify(report.report()), 422 if report.diagnostic else 200
 
 
-# ─────────────────────────────────────────────
-# STATIC FILES (for images)
-# ─────────────────────────────────────────────
-
-@app.route('/<path:path>')
-def static_files(path):
-    return send_from_directory('.', path)
-
-
-if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+if __name__ == "__main__":
+    app.run(port=5000)

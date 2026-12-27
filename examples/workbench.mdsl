@@ -1,0 +1,8 @@
+# Expression results can feed a solve statement.
+let radius = 3 + 2
+let area = pi * radius ^ 2
+print area
+
+solve pythagoras
+where a = radius, b = 12
+find c
